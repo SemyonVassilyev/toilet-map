@@ -1,0 +1,117 @@
+"""Build the walking-time field: OSM -> multi-source Dijkstra -> hex grid GeoJSON.
+
+Run from anywhere:  uv run python pipeline/build_map.py
+Output:             site/data/travel_times.geojson
+
+Every hexagon gets `m` — walking minutes to the nearest public toilet,
+computed over the pedestrian street network. Mode thresholds are applied
+client-side, so this file is mode-agnostic.
+"""
+
+import json
+from pathlib import Path
+
+import h3
+import networkx as nx
+import osmnx as ox
+from pyproj import Transformer
+
+PLACE = "Paris, France"
+WALK_SPEED_KMH = 4.8
+METERS_PER_MIN = WALK_SPEED_KMH * 1000 / 60
+H3_RES = 10  # ~130 m across a cell
+EXCLUDED_ACCESS = {"private", "no", "customers"}  # v1: public toilets only
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+OUT_PATH = REPO_ROOT / "site" / "data" / "travel_times.geojson"
+
+ox.settings.use_cache = True
+ox.settings.cache_folder = Path(__file__).resolve().parent / "cache"
+
+
+def download_toilets():
+    """Public toilet points (ways collapsed to centroids), EPSG:2154 meters."""
+    raw = ox.features_from_place(PLACE, tags={"amenity": "toilets"})
+    if "access" in raw.columns:
+        raw = raw[~raw["access"].isin(EXCLUDED_ACCESS)]
+    toilets = raw.to_crs(2154)
+    toilets["geometry"] = toilets.geometry.centroid
+    print(f"Toilets after access filter: {len(toilets)}")
+    return toilets
+
+
+def build_graph():
+    """Pedestrian graph projected to meters, with per-edge walking minutes."""
+    G = ox.graph_from_place(PLACE, network_type="walk", simplify=True)
+    G = ox.project_graph(G, to_crs="EPSG:2154")
+    for _, _, data in G.edges(data=True):
+        data["minutes"] = data["length"] / METERS_PER_MIN
+    print(f"Graph: {len(G.nodes):,} nodes, {len(G.edges):,} edges")
+    return G
+
+
+def compute_field(G, toilets):
+    """Minutes from every graph node to its nearest toilet — one Dijkstra pass."""
+    toilet_nodes = set(
+        ox.distance.nearest_nodes(G, toilets.geometry.x, toilets.geometry.y)
+    )
+    print(f"Toilets snapped to {len(toilet_nodes)} unique graph nodes")
+    minutes = nx.multi_source_dijkstra_path_length(G, toilet_nodes, weight="minutes")
+    reached = len(minutes)
+    print(f"Nodes reached: {reached:,} / {len(G.nodes):,}")
+    return minutes
+
+
+def hex_features(G, node_minutes, boundary_geom):
+    """Cover the city with H3 cells; each cell samples its nearest graph node."""
+    cells = h3.h3shape_to_cells(h3.geo_to_h3shape(boundary_geom), H3_RES)
+    print(f"Hex cells at res {H3_RES}: {len(cells):,}")
+
+    to_meters = Transformer.from_crs(4326, 2154, always_xy=True)
+    lats, lngs = zip(*(h3.cell_to_latlng(c) for c in cells))
+    xs, ys = to_meters.transform(lngs, lats)
+
+    # Snap each hex center to the graph; the leftover meters to the node
+    # are walked too, so they are added to the node's minutes.
+    nodes, dists = ox.distance.nearest_nodes(G, xs, ys, return_dist=True)
+
+    features = []
+    unreachable = 0
+    for cell, node, dist in zip(cells, nodes, dists):
+        node_min = node_minutes.get(node)
+        if node_min is None:
+            unreachable += 1
+            m = None
+        else:
+            m = round(node_min + dist / METERS_PER_MIN, 1)
+        ring = [[lng, lat] for lat, lng in h3.cell_to_boundary(cell)]
+        ring.append(ring[0])
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": {"type": "Polygon", "coordinates": [ring]},
+                "properties": {"m": m},
+            }
+        )
+    if unreachable:
+        print(f"Cells with unreachable nearest node: {unreachable}")
+    return features
+
+
+def main():
+    toilets = download_toilets()
+    G = build_graph()
+    node_minutes = compute_field(G, toilets)
+
+    boundary = ox.geocode_to_gdf(PLACE).geometry.iloc[0]
+    features = hex_features(G, node_minutes, boundary)
+
+    collection = {"type": "FeatureCollection", "features": features}
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.write_text(json.dumps(collection, separators=(",", ":")))
+    size_mb = OUT_PATH.stat().st_size / 1e6
+    print(f"Wrote {len(features):,} hexes -> {OUT_PATH} ({size_mb:.1f} MB)")
+
+
+if __name__ == "__main__":
+    main()
