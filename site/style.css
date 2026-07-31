@@ -10,6 +10,20 @@ body {
   inset: 0;
 }
 
+#loading {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: #555;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
 .panel {
   position: absolute;
   top: 16px;
@@ -135,10 +149,18 @@ body {
   }
 
   .legend {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
     font-size: 12px;
+  }
+
+  .leg-note {
+    display: none;
+  }
+
+  .legend-toilet {
+    flex-basis: 100%;
   }
 
   .disclaimer {
