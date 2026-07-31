@@ -18,10 +18,11 @@ Pick your situation:
 
 Switching modes instantly repaints the city.
 
-## Status
+## Live
 
-🏗️ Early construction. No map to look at yet — follow the
-[roadmap](docs/roadmap.md).
+🗺️ **[semyonvassilyev.github.io/toilet-map](https://semyonvassilyev.github.io/toilet-map/)**
+— pick your mode and zoom around. Try [Oktoberfest](https://semyonvassilyev.github.io/toilet-map/#mode=beer)
+if you enjoy the color red.
 
 ## How it works
 
