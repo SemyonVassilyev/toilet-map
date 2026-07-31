@@ -31,16 +31,33 @@ const map = new maplibregl.Map({
   zoom: 10.7,
   minZoom: 9.5,
   maxZoom: 17,
-  attributionControl: { compact: true },
+  attributionControl: false,
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+
+// OSM attribution is legally required (ODbL). On phones it may be collapsed
+// behind the (i) toggle per OSMF guidelines — top-right, clear of the panel.
+const smallScreen = matchMedia("(max-width: 640px)").matches;
+map.addControl(
+  new maplibregl.AttributionControl({ compact: smallScreen }),
+  smallScreen ? "top-right" : "bottom-right"
+);
+collapseAttribution();
+
+function collapseAttribution() {
+  document
+    .querySelectorAll("details.maplibregl-ctrl-attrib")
+    .forEach((el) => el.removeAttribute("open"));
+}
 
 // Debugging hook: lets you poke the map from the browser console
 window._map = map;
 
 map.on("load", () => {
-  const DATA_V = "3"; // keep in sync with ?v= in index.html
+  collapseAttribution();
+
+  const DATA_V = "3"; // bump when the geojson artifacts change
 
   map.addSource("field", {
     type: "geojson",

@@ -114,7 +114,7 @@ body {
 @media (max-width: 640px) {
   .panel {
     top: auto;
-    bottom: 44px;
+    bottom: 12px;
     left: 12px;
     right: 12px;
     max-width: none;
