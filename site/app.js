@@ -69,10 +69,9 @@ map.on("load", () => {
     type: "geojson",
     data: "data/travel_times.geojson?v=" + DATA_V,
     attribution: "© OpenStreetMap contributors",
-    // Cheaper client-side tiling of the 56k-polygon field: no tile buffer,
-    // slightly coarser simplification, overzoom past z14 instead of re-cutting
-    buffer: 0,
-    tolerance: 0.7,
+    // Overzoom past z14 instead of re-cutting tiles. Do NOT touch buffer or
+    // tolerance: non-default values open hairline gaps between adjacent
+    // hexes and tile seams — visible as a moire "ripple" over the field.
     maxzoom: 14,
   });
 
