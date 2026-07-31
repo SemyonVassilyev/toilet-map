@@ -111,25 +111,53 @@ map.on("load", () => {
     },
   });
 
+  // One reusable popup. Click shows it, clicking the same spot (or the
+  // popup itself) hides it, clicking elsewhere moves it.
+  let popup = null;
+  let popupAt = null;
+
+  function hidePopup() {
+    if (popup) popup.remove();
+    popup = null;
+    popupAt = null;
+  }
+
+  function showPopup(lngLat, html, point) {
+    hidePopup();
+    popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false })
+      .setLngLat(lngLat)
+      .setHTML(html)
+      .addTo(map);
+    popup.getElement().addEventListener("click", hidePopup);
+    popupAt = point;
+  }
+
   map.on("click", (e) => {
+    const samePlace =
+      popupAt && Math.hypot(e.point.x - popupAt.x, e.point.y - popupAt.y) < 15;
+    if (samePlace) {
+      hidePopup();
+      return;
+    }
+
     const toilet = map.queryRenderedFeatures(e.point, { layers: ["toilets"] })[0];
     if (toilet) {
       const fee = toilet.properties.fee;
       const label = fee === "yes" ? "Paid" : fee === "no" ? "Free" : "Fee unknown";
-      new maplibregl.Popup({ closeButton: false })
-        .setLngLat(toilet.geometry.coordinates)
-        .setHTML(`<b>🚽 Public toilet</b><br>${label}`)
-        .addTo(map);
+      showPopup(toilet.geometry.coordinates, `<b>🚽 Public toilet</b><br>${label}`, e.point);
       return;
     }
     const hex = map.queryRenderedFeatures(e.point, { layers: ["field"] })[0];
     if (hex) {
       const r = Math.round(hex.properties.m);
-      new maplibregl.Popup({ closeButton: false })
-        .setLngLat(e.lngLat)
-        .setHTML(`<b>${r === 0 ? "Under 1" : r} min</b> walk to the nearest toilet`)
-        .addTo(map);
+      showPopup(
+        e.lngLat,
+        `<b>${r === 0 ? "Under 1" : r} min</b> walk to the nearest toilet`,
+        e.point
+      );
+      return;
     }
+    hidePopup();
   });
   for (const layer of ["field", "toilets"]) {
     map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
