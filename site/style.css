@@ -81,6 +81,8 @@ body {
 }
 
 .swatch {
+  box-sizing: border-box;
+  flex: none;
   width: 14px;
   height: 14px;
   border-radius: 4px;
@@ -92,9 +94,6 @@ body {
 .swatch.red { background: #e2504a; }
 
 .swatch.toilet {
-  width: 10px;
-  height: 10px;
-  margin: 0 2px;
   border-radius: 50%;
   background: #2b6cb0;
   border: 2px solid #fff;
@@ -136,9 +135,9 @@ body {
   }
 
   .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
     font-size: 12px;
   }
 
