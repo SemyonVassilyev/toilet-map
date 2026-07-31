@@ -1,0 +1,17 @@
+# Secrets — never in git, even though this project needs none (see docs/architecture.md)
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+
+# Pipeline caches (raw OSM downloads are re-fetchable, only final GeoJSON is committed)
+pipeline/cache/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
