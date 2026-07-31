@@ -32,7 +32,13 @@ const map = new maplibregl.Map({
   minZoom: 9.5,
   maxZoom: 17,
   attributionControl: false,
+  // North is always up: rotation adds nothing here and only disorients
+  dragRotate: false,
+  pitchWithRotate: false,
+  touchPitch: false,
 });
+map.touchZoomRotate.disableRotation();
+if (map.keyboard.disableRotation) map.keyboard.disableRotation();
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
 
@@ -63,6 +69,11 @@ map.on("load", () => {
     type: "geojson",
     data: "data/travel_times.geojson?v=" + DATA_V,
     attribution: "© OpenStreetMap contributors",
+    // Cheaper client-side tiling of the 56k-polygon field: no tile buffer,
+    // slightly coarser simplification, overzoom past z14 instead of re-cutting
+    buffer: 0,
+    tolerance: 0.7,
+    maxzoom: 14,
   });
 
   // Insert below the first label layer so street names stay readable
@@ -125,6 +136,11 @@ map.on("load", () => {
     map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
   }
+
+  map.once("idle", () => {
+    const pill = document.getElementById("loading");
+    if (pill) pill.remove();
+  });
 });
 
 function fieldColor(modeId) {
@@ -150,10 +166,9 @@ function applyMode(modeId) {
   }
 
   document.getElementById("tagline").textContent = mode.tagline;
-  document.getElementById("leg-green").textContent = `under ${mode.green} min — safe`;
-  document.getElementById("leg-yellow").textContent =
-    `${mode.green}–${mode.yellow} min — walk briskly`;
-  document.getElementById("leg-red").textContent = `${mode.yellow}+ min — danger zone`;
+  document.getElementById("leg-green").textContent = `under ${mode.green} min`;
+  document.getElementById("leg-yellow").textContent = `${mode.green}–${mode.yellow} min`;
+  document.getElementById("leg-red").textContent = `${mode.yellow}+ min`;
 
   document.querySelectorAll(".mode").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.mode === modeId);
