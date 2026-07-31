@@ -91,8 +91,20 @@ def compute_field(G, toilets):
     return minutes
 
 
-def hex_features(G, node_minutes, boundary_geom):
-    """Cover the city with H3 cells; each cell samples its nearest graph node."""
+def round_coords(obj):
+    if isinstance(obj, (int, float)):
+        return round(obj, COORD_DECIMALS)
+    return [round_coords(x) for x in obj]
+
+
+def band_features(G, node_minutes, boundary_geom):
+    """One MultiPolygon per rounded minute instead of 56k separate hexes.
+
+    Adjacent same-minute cells merge exactly along the H3 lattice
+    (h3.cells_to_h3shape — no float geometry, no hairline gaps), which
+    shrinks the file several-fold and makes client-side tiling cheap.
+    Rendering is pixel-identical: popups already show whole minutes.
+    """
     cells = h3.h3shape_to_cells(h3.geo_to_h3shape(boundary_geom), H3_RES)
     print(f"Hex cells at res {H3_RES}: {len(cells):,}")
 
@@ -104,29 +116,32 @@ def hex_features(G, node_minutes, boundary_geom):
     # are walked too, so they are added to the node's minutes.
     nodes, dists = ox.distance.nearest_nodes(G, xs, ys, return_dist=True)
 
-    features = []
+    bands = {}
     unreachable = 0
     for cell, node, dist in zip(cells, nodes, dists):
         node_min = node_minutes.get(node)
         if node_min is None:
             unreachable += 1
-            m = None
-        else:
-            m = round(node_min + dist / METERS_PER_MIN, 1)
-        ring = [
-            [round(lng, COORD_DECIMALS), round(lat, COORD_DECIMALS)]
-            for lat, lng in h3.cell_to_boundary(cell)
-        ]
-        ring.append(ring[0])
+            continue
+        minute = round(node_min + dist / METERS_PER_MIN)
+        bands.setdefault(minute, []).append(cell)
+    if unreachable:
+        print(f"Cells with unreachable nearest node (skipped): {unreachable}")
+
+    features = []
+    for minute in sorted(bands):
+        geom = h3.cells_to_h3shape(bands[minute]).__geo_interface__
         features.append(
             {
                 "type": "Feature",
-                "geometry": {"type": "Polygon", "coordinates": [ring]},
-                "properties": {"m": m},
+                "geometry": {
+                    "type": geom["type"],
+                    "coordinates": round_coords(geom["coordinates"]),
+                },
+                "properties": {"m": minute},
             }
         )
-    if unreachable:
-        print(f"Cells with unreachable nearest node: {unreachable}")
+    print(f"Minute bands: {len(features)} (0..{max(bands)})")
     return features
 
 
@@ -136,13 +151,13 @@ def main():
     node_minutes = compute_field(G, toilets)
 
     boundary = ox.geocode_to_gdf(PLACES).geometry.union_all()
-    features = hex_features(G, node_minutes, boundary)
+    features = band_features(G, node_minutes, boundary)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(
         json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":"))
     )
-    print(f"Wrote {len(features):,} hexes -> {OUT_PATH} ({OUT_PATH.stat().st_size / 1e6:.1f} MB)")
+    print(f"Wrote {len(features):,} bands -> {OUT_PATH} ({OUT_PATH.stat().st_size / 1e6:.1f} MB)")
 
     points = toilet_features(toilets)
     TOILETS_PATH.write_text(
