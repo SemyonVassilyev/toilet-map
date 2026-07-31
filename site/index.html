@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Toilet Map — Paris</title>
+  <meta name="description" content="How safe is Paris, bladder-wise? Walking minutes to the nearest public toilet." />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <header class="panel">
+    <h1>🚽 Toilet Map <span class="city">Paris</span></h1>
+    <p class="tagline">How long until relief? Walking minutes to the nearest public toilet.</p>
+    <ul class="legend">
+      <li><span class="swatch green"></span>&le;5 min — safe</li>
+      <li><span class="swatch yellow"></span>5–10 min — walk briskly</li>
+      <li><span class="swatch red"></span>10+ min — danger zone</li>
+    </ul>
+    <p class="disclaimer">
+      Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+      A red zone can mean "no toilet" or "nobody mapped it yet".
+      Joke project, honest GIS. Opening hours not included — plan ahead.
+    </p>
+  </header>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
