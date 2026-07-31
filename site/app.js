@@ -63,7 +63,7 @@ window._map = map;
 map.on("load", () => {
   collapseAttribution();
 
-  const DATA_V = "3"; // bump when the geojson artifacts change
+  const DATA_V = "4"; // bump when the geojson artifacts change
 
   map.addSource("field", {
     type: "geojson",
