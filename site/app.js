@@ -1,6 +1,6 @@
 "use strict";
 
-// One precomputed minutes field, three sets of thresholds.
+// One precomputed minutes field, per-mode thresholds.
 // Switching modes only swaps numbers in the paint expression — no data reload.
 const MODES = {
   fine: {
@@ -12,11 +12,6 @@ const MODES = {
     green: 2,
     yellow: 5,
     tagline: "That second espresso was a mistake. Choose your streets wisely.",
-  },
-  beer: {
-    green: 1,
-    yellow: 2,
-    tagline: "Prost! You have approximately no time. Stay in the green.",
   },
 };
 
@@ -102,9 +97,10 @@ map.on("load", () => {
     }
     const hex = map.queryRenderedFeatures(e.point, { layers: ["field"] })[0];
     if (hex) {
+      const r = Math.round(hex.properties.m);
       new maplibregl.Popup({ closeButton: false })
         .setLngLat(e.lngLat)
-        .setHTML(`<b>${hex.properties.m} min</b> walk to the nearest toilet`)
+        .setHTML(`<b>${r === 0 ? "Under 1" : r} min</b> walk to the nearest toilet`)
         .addTo(map);
     }
   });
@@ -116,12 +112,15 @@ map.on("load", () => {
 
 function fieldColor(modeId) {
   const mode = MODES[modeId];
+  // Popups show Math.round(m), so buckets must follow the ROUNDED value:
+  // shifting each threshold by 0.5 makes color and displayed number agree
+  // (4.6 shows "5 min" and is yellow; 4.4 shows "4 min" and is green).
   return [
     "step",
     ["get", "m"],
     COLORS.green,
-    mode.green, COLORS.yellow,
-    mode.yellow, COLORS.red,
+    mode.green - 0.5, COLORS.yellow,
+    mode.yellow - 0.5, COLORS.red,
   ];
 }
 
@@ -134,7 +133,7 @@ function applyMode(modeId) {
   }
 
   document.getElementById("tagline").textContent = mode.tagline;
-  document.getElementById("leg-green").textContent = `≤${mode.green} min — safe`;
+  document.getElementById("leg-green").textContent = `under ${mode.green} min — safe`;
   document.getElementById("leg-yellow").textContent =
     `${mode.green}–${mode.yellow} min — walk briskly`;
   document.getElementById("leg-red").textContent = `${mode.yellow}+ min — danger zone`;

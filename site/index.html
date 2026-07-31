@@ -7,7 +7,7 @@
   <meta name="description" content="How safe is Paris, bladder-wise? Walking minutes to the nearest public toilet." />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <!-- Bump ?v= on every release of css/js/data — busts the 10-min Pages cache -->
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <div id="map"></div>
@@ -18,10 +18,9 @@
     <div class="modes" role="group" aria-label="Bladder situation">
       <button class="mode active" data-mode="fine">😌 Fine</button>
       <button class="mode" data-mode="coffee">☕ Two coffees</button>
-      <button class="mode" data-mode="beer">🍺 Oktoberfest</button>
     </div>
     <ul class="legend">
-      <li><span class="swatch green"></span><span id="leg-green">&le;5 min — safe</span></li>
+      <li><span class="swatch green"></span><span id="leg-green">under 5 min — safe</span></li>
       <li><span class="swatch yellow"></span><span id="leg-yellow">5–10 min — walk briskly</span></li>
       <li><span class="swatch red"></span><span id="leg-red">10+ min — danger zone</span></li>
       <li><span class="swatch toilet"></span>public toilet — zoom in to see</li>
@@ -32,6 +31,6 @@
   </header>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
