@@ -63,7 +63,7 @@ window._map = map;
 map.on("load", () => {
   collapseAttribution();
 
-  const DATA_V = "4"; // bump when the geojson artifacts change
+  const DATA_V = "6"; // bump when the geojson artifacts change
 
   map.addSource("field", {
     type: "geojson",
@@ -147,14 +147,24 @@ map.on("load", () => {
       showPopup(toilet.geometry.coordinates, `<b>🚽 Public toilet</b><br>${label}`, e.point);
       return;
     }
-    const hex = map.queryRenderedFeatures(e.point, { layers: ["field"] })[0];
-    if (hex) {
-      const r = Math.round(hex.properties.m);
+    // Exact minutes come from the lazily loaded invisible hit layer;
+    // until it arrives, fall back to the visual band's range.
+    const exact =
+      map.getLayer("minutes") &&
+      map.queryRenderedFeatures(e.point, { layers: ["minutes"] })[0];
+    if (exact) {
+      const r = exact.properties.m;
       showPopup(
         e.lngLat,
         `<b>${r === 0 ? "Under 1" : r} min</b> walk to the nearest toilet`,
         e.point
       );
+      return;
+    }
+    const band = map.queryRenderedFeatures(e.point, { layers: ["field"] })[0];
+    if (band) {
+      const label = { 0: "Under 2", 2: "2–4", 5: "5–9", 10: "10+" }[band.properties.m];
+      showPopup(e.lngLat, `<b>${label} min</b> walk to the nearest toilet`, e.point);
       return;
     }
     hidePopup();
@@ -167,6 +177,20 @@ map.on("load", () => {
   map.once("idle", () => {
     const pill = document.getElementById("loading");
     if (pill) pill.remove();
+
+    // Exact-minutes hit layer: heavy, invisible, so it loads AFTER the
+    // first paint and never delays what the user sees.
+    map.addSource("minutes", {
+      type: "geojson",
+      data: "data/minutes.geojson?v=" + DATA_V,
+      maxzoom: 14,
+    });
+    map.addLayer({
+      id: "minutes",
+      type: "fill",
+      source: "minutes",
+      paint: { "fill-opacity": 0 },
+    });
   });
 });
 
