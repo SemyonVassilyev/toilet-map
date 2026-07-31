@@ -33,13 +33,16 @@ const map = new maplibregl.Map({
   container: "map",
   style: "https://tiles.openfreemap.org/styles/positron",
   center: [2.3488, 48.8534],
-  zoom: 11.6,
-  minZoom: 10,
+  zoom: 10.7,
+  minZoom: 9.5,
   maxZoom: 17,
   attributionControl: { compact: true },
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+
+// Debugging hook: lets you poke the map from the browser console
+window._map = map;
 
 map.on("load", () => {
   map.addSource("field", {
@@ -65,15 +68,48 @@ map.on("load", () => {
     labelLayer && labelLayer.id
   );
 
-  map.on("click", "field", (e) => {
-    const m = e.features[0].properties.m;
-    new maplibregl.Popup({ closeButton: false })
-      .setLngLat(e.lngLat)
-      .setHTML(`<b>${m} min</b> walk to the nearest toilet`)
-      .addTo(map);
+  map.addSource("toilets", {
+    type: "geojson",
+    data: "data/toilets.geojson",
   });
-  map.on("mouseenter", "field", () => (map.getCanvas().style.cursor = "pointer"));
-  map.on("mouseleave", "field", () => (map.getCanvas().style.cursor = ""));
+
+  // Points appear on zoom-in; the city-wide joke view stays clean
+  map.addLayer({
+    id: "toilets",
+    type: "circle",
+    source: "toilets",
+    minzoom: 12,
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 16, 7],
+      "circle-color": "#2b6cb0",
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.5,
+    },
+  });
+
+  map.on("click", (e) => {
+    const toilet = map.queryRenderedFeatures(e.point, { layers: ["toilets"] })[0];
+    if (toilet) {
+      const fee = toilet.properties.fee;
+      const label = fee === "yes" ? "Paid" : fee === "no" ? "Free" : "Fee unknown";
+      new maplibregl.Popup({ closeButton: false })
+        .setLngLat(toilet.geometry.coordinates)
+        .setHTML(`<b>🚽 Public toilet</b><br>${label}`)
+        .addTo(map);
+      return;
+    }
+    const hex = map.queryRenderedFeatures(e.point, { layers: ["field"] })[0];
+    if (hex) {
+      new maplibregl.Popup({ closeButton: false })
+        .setLngLat(e.lngLat)
+        .setHTML(`<b>${hex.properties.m} min</b> walk to the nearest toilet`)
+        .addTo(map);
+    }
+  });
+  for (const layer of ["field", "toilets"]) {
+    map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
+  }
 });
 
 function fieldColor(modeId) {

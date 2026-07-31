@@ -91,6 +91,16 @@ body {
 .swatch.yellow { background: #f0a12c; }
 .swatch.red { background: #e2504a; }
 
+.swatch.toilet {
+  width: 10px;
+  height: 10px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: #2b6cb0;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #bbb;
+}
+
 .disclaimer {
   margin: 10px 0 0;
   font-size: 11px;
