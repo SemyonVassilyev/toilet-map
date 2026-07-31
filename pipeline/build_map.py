@@ -1,7 +1,8 @@
 """Build the walking-time field: OSM -> multi-source Dijkstra -> hex grid GeoJSON.
 
 Run from anywhere:  uv run python pipeline/build_map.py
-Output:             site/data/travel_times.geojson
+Output:             site/data/travel_times.geojson  (hex field, property `m`)
+                    site/data/toilets.geojson       (toilet points, property `fee`)
 
 Every hexagon gets `m` — walking minutes to the nearest public toilet,
 computed over the pedestrian street network. Mode thresholds are applied
@@ -16,14 +17,22 @@ import networkx as nx
 import osmnx as ox
 from pyproj import Transformer
 
-PLACE = "Paris, France"
+# Greater Paris = petite couronne: Paris + the three surrounding departments
+PLACES = [
+    "Paris, France",
+    "Hauts-de-Seine, France",
+    "Seine-Saint-Denis, France",
+    "Val-de-Marne, France",
+]
 WALK_SPEED_KMH = 4.8
 METERS_PER_MIN = WALK_SPEED_KMH * 1000 / 60
 H3_RES = 10  # ~130 m across a cell
+COORD_DECIMALS = 5  # ~1 m precision; more is noise that bloats the file
 EXCLUDED_ACCESS = {"private", "no", "customers"}  # v1: public toilets only
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OUT_PATH = REPO_ROOT / "site" / "data" / "travel_times.geojson"
+TOILETS_PATH = REPO_ROOT / "site" / "data" / "toilets.geojson"
 
 ox.settings.use_cache = True
 ox.settings.cache_folder = Path(__file__).resolve().parent / "cache"
@@ -31,7 +40,7 @@ ox.settings.cache_folder = Path(__file__).resolve().parent / "cache"
 
 def download_toilets():
     """Public toilet points (ways collapsed to centroids), EPSG:2154 meters."""
-    raw = ox.features_from_place(PLACE, tags={"amenity": "toilets"})
+    raw = ox.features_from_place(PLACES, tags={"amenity": "toilets"})
     if "access" in raw.columns:
         raw = raw[~raw["access"].isin(EXCLUDED_ACCESS)]
     toilets = raw.to_crs(2154)
@@ -40,9 +49,29 @@ def download_toilets():
     return toilets
 
 
+def toilet_features(toilets):
+    """Toilet points for the map layer, WGS84."""
+    pts = toilets.to_crs(4326)
+    fees = pts["fee"] if "fee" in pts.columns else None
+    features = []
+    for i, geom in enumerate(pts.geometry):
+        fee = fees.iloc[i] if fees is not None else None
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [round(geom.x, COORD_DECIMALS), round(geom.y, COORD_DECIMALS)],
+                },
+                "properties": {"fee": fee if fee in ("yes", "no") else None},
+            }
+        )
+    return features
+
+
 def build_graph():
     """Pedestrian graph projected to meters, with per-edge walking minutes."""
-    G = ox.graph_from_place(PLACE, network_type="walk", simplify=True)
+    G = ox.graph_from_place(PLACES, network_type="walk", simplify=True)
     G = ox.project_graph(G, to_crs="EPSG:2154")
     for _, _, data in G.edges(data=True):
         data["minutes"] = data["length"] / METERS_PER_MIN
@@ -84,7 +113,10 @@ def hex_features(G, node_minutes, boundary_geom):
             m = None
         else:
             m = round(node_min + dist / METERS_PER_MIN, 1)
-        ring = [[lng, lat] for lat, lng in h3.cell_to_boundary(cell)]
+        ring = [
+            [round(lng, COORD_DECIMALS), round(lat, COORD_DECIMALS)]
+            for lat, lng in h3.cell_to_boundary(cell)
+        ]
         ring.append(ring[0])
         features.append(
             {
@@ -103,14 +135,20 @@ def main():
     G = build_graph()
     node_minutes = compute_field(G, toilets)
 
-    boundary = ox.geocode_to_gdf(PLACE).geometry.iloc[0]
+    boundary = ox.geocode_to_gdf(PLACES).geometry.union_all()
     features = hex_features(G, node_minutes, boundary)
 
-    collection = {"type": "FeatureCollection", "features": features}
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(json.dumps(collection, separators=(",", ":")))
-    size_mb = OUT_PATH.stat().st_size / 1e6
-    print(f"Wrote {len(features):,} hexes -> {OUT_PATH} ({size_mb:.1f} MB)")
+    OUT_PATH.write_text(
+        json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":"))
+    )
+    print(f"Wrote {len(features):,} hexes -> {OUT_PATH} ({OUT_PATH.stat().st_size / 1e6:.1f} MB)")
+
+    points = toilet_features(toilets)
+    TOILETS_PATH.write_text(
+        json.dumps({"type": "FeatureCollection", "features": points}, separators=(",", ":"))
+    )
+    print(f"Wrote {len(points):,} toilets -> {TOILETS_PATH} ({TOILETS_PATH.stat().st_size / 1e3:.0f} KB)")
 
 
 if __name__ == "__main__":
