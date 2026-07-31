@@ -13,11 +13,16 @@
 
   <header class="panel">
     <h1>🚽 Toilet Map <span class="city">Paris</span></h1>
-    <p class="tagline">How long until relief? Walking minutes to the nearest public toilet.</p>
+    <p class="tagline" id="tagline">How long until relief? Walking minutes to the nearest public toilet.</p>
+    <div class="modes" role="group" aria-label="Bladder situation">
+      <button class="mode active" data-mode="fine">😌 Fine</button>
+      <button class="mode" data-mode="coffee">☕ Two coffees</button>
+      <button class="mode" data-mode="beer">🍺 Oktoberfest</button>
+    </div>
     <ul class="legend">
-      <li><span class="swatch green"></span>&le;5 min — safe</li>
-      <li><span class="swatch yellow"></span>5–10 min — walk briskly</li>
-      <li><span class="swatch red"></span>10+ min — danger zone</li>
+      <li><span class="swatch green"></span><span id="leg-green">&le;5 min — safe</span></li>
+      <li><span class="swatch yellow"></span><span id="leg-yellow">5–10 min — walk briskly</span></li>
+      <li><span class="swatch red"></span><span id="leg-red">10+ min — danger zone</span></li>
     </ul>
     <p class="disclaimer">
       Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>

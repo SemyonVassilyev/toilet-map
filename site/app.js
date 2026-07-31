@@ -1,14 +1,33 @@
 "use strict";
 
-// Iteration 3: single mode. Mode switcher arrives in iteration 4 —
-// it will only swap these two numbers, the data never changes.
-const THRESHOLDS = { green: 5, yellow: 10 };
+// One precomputed minutes field, three sets of thresholds.
+// Switching modes only swaps numbers in the paint expression — no data reload.
+const MODES = {
+  fine: {
+    green: 5,
+    yellow: 10,
+    tagline: "How long until relief? Walking minutes to the nearest public toilet.",
+  },
+  coffee: {
+    green: 2,
+    yellow: 5,
+    tagline: "That second espresso was a mistake. Choose your streets wisely.",
+  },
+  beer: {
+    green: 1,
+    yellow: 2,
+    tagline: "Prost! You have approximately no time. Stay in the green.",
+  },
+};
 
 const COLORS = {
   green: "#5aa02c",
   yellow: "#f0a12c",
   red: "#e2504a",
 };
+
+let currentMode = (location.hash.match(/mode=(\w+)/) || [])[1];
+if (!MODES[currentMode]) currentMode = "fine";
 
 const map = new maplibregl.Map({
   container: "map",
@@ -17,6 +36,7 @@ const map = new maplibregl.Map({
   zoom: 11.6,
   minZoom: 10,
   maxZoom: 17,
+  attributionControl: { compact: true },
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
@@ -37,7 +57,7 @@ map.on("load", () => {
       type: "fill",
       source: "field",
       paint: {
-        "fill-color": fieldColor(),
+        "fill-color": fieldColor(currentMode),
         "fill-opacity": 0.45,
         "fill-outline-color": "rgba(0,0,0,0)",
       },
@@ -56,12 +76,41 @@ map.on("load", () => {
   map.on("mouseleave", "field", () => (map.getCanvas().style.cursor = ""));
 });
 
-function fieldColor() {
+function fieldColor(modeId) {
+  const mode = MODES[modeId];
   return [
     "step",
     ["get", "m"],
     COLORS.green,
-    THRESHOLDS.green, COLORS.yellow,
-    THRESHOLDS.yellow, COLORS.red,
+    mode.green, COLORS.yellow,
+    mode.yellow, COLORS.red,
   ];
 }
+
+function applyMode(modeId) {
+  currentMode = modeId;
+  const mode = MODES[modeId];
+
+  if (map.getLayer("field")) {
+    map.setPaintProperty("field", "fill-color", fieldColor(modeId));
+  }
+
+  document.getElementById("tagline").textContent = mode.tagline;
+  document.getElementById("leg-green").textContent = `≤${mode.green} min — safe`;
+  document.getElementById("leg-yellow").textContent =
+    `${mode.green}–${mode.yellow} min — walk briskly`;
+  document.getElementById("leg-red").textContent = `${mode.yellow}+ min — danger zone`;
+
+  document.querySelectorAll(".mode").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.mode === modeId);
+  });
+
+  // Shared links keep the mode: .../#mode=beer opens in full panic
+  history.replaceState(null, "", "#mode=" + modeId);
+}
+
+document.querySelectorAll(".mode").forEach((btn) => {
+  btn.addEventListener("click", () => applyMode(btn.dataset.mode));
+});
+
+applyMode(currentMode);
