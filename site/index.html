@@ -6,7 +6,8 @@
   <title>Toilet Map — Paris</title>
   <meta name="description" content="How safe is Paris, bladder-wise? Walking minutes to the nearest public toilet." />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <link rel="stylesheet" href="style.css" />
+  <!-- Bump ?v= on every release of css/js/data — busts the 10-min Pages cache -->
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div id="map"></div>
@@ -31,6 +32,6 @@
   </header>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

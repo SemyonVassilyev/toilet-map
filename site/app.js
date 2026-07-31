@@ -45,9 +45,11 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
 window._map = map;
 
 map.on("load", () => {
+  const DATA_V = "3"; // keep in sync with ?v= in index.html
+
   map.addSource("field", {
     type: "geojson",
-    data: "data/travel_times.geojson",
+    data: "data/travel_times.geojson?v=" + DATA_V,
     attribution: "© OpenStreetMap contributors",
   });
 
@@ -70,7 +72,7 @@ map.on("load", () => {
 
   map.addSource("toilets", {
     type: "geojson",
-    data: "data/toilets.geojson",
+    data: "data/toilets.geojson?v=" + DATA_V,
   });
 
   // Points appear on zoom-in; the city-wide joke view stays clean
